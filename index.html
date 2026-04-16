@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>情緒基地 v8 - 任務強化版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #F0F0F0; overflow-x: hidden; }
+        .hidden { display: none; }
+        .patchwork { position: absolute; inset: 0; z-index: 0; }
+        .shape-flat { position: absolute; opacity: 0.8; transition: all 1s ease; }
+        .rain { position: absolute; width: 1.5px; height: 15px; background: rgba(255,255,255,0.6); top: -20px; animation: fall 0.8s linear infinite; z-index: 10; }
+        @keyframes fall { to { transform: translateY(100vh); } }
+        .sun-ray { position: absolute; top: 0; right: 0; width: 100%; height: 100%; background: radial-gradient(circle at 90% 10%, rgba(255,255,200,0.3) 0%, transparent 60%); z-index: 5; animation: shine 3s infinite alternate; }
+        @keyframes shine { from { opacity: 0.3; } to { opacity: 0.6; } }
+        .cloud-flat { position: absolute; background: rgba(255,255,255,0.5); border-radius: 40px; z-index: 5; animation: float-flat 25s linear infinite; }
+        @keyframes float-flat { from { left: -100px; } to { left: 110vw; } }
+        .msg-bubble { background-color: rgba(255, 255, 255, 0.95); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .decor-item { transition: all 1s ease; opacity: 0; transform: translateY(20px); z-index: 15; }
+        .decor-show { opacity: 1; transform: translateY(0); }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="home-page" class="flex flex-col items-center p-6 max-w-md mx-auto">
+        <header class="mt-10 mb-6 text-center">
+            <h1 class="text-2xl tracking-[0.4em] font-light text-gray-600">情緒基地</h1>
+            <p class="text-[10px] mt-2 text-gray-400">今天的你，也值得被好好照顧</p>
+        </header>
+
+        <div class="w-full bg-white rounded-[2.5rem] p-8 shadow-sm space-y-6 border border-gray-100">
+            <input id="user-nickname" type="text" placeholder="輸入匿名暱稱" class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm focus:ring-1 focus:ring-gray-200">
+
+            <div class="bg-gray-50 p-4 rounded-3xl text-center">
+                <p class="text-[10px] text-gray-400 mb-3 tracking-widest">今日心情簽到</p>
+                <div class="flex justify-around">
+                    <button onclick="setMood('tired')" class="text-2xl hover:scale-125 transition">😮‍💨</button>
+                    <button onclick="setMood('good')" class="text-2xl hover:scale-125 transition">😊</button>
+                    <button onclick="setMood('calm')" class="text-2xl hover:scale-125 transition">☁️</button>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <p class="text-[10px] font-bold text-gray-300 tracking-widest uppercase">Daily Tasks</p>
+                <div class="p-4 rounded-2xl border border-gray-50 bg-gray-50/30">
+                    <p class="text-xs text-gray-500 mb-2">任務 1：寫下今天覺得感謝的一件事</p>
+                    <button id="task1-btn" onclick="triggerTask(1)" class="w-full py-2 bg-[#91A3B0] text-white text-[10px] rounded-xl shadow-sm transition">
+                        點擊打卡領獎
+                    </button>
+                </div>
+                <div class="p-4 rounded-2xl border border-gray-50 bg-gray-50/30">
+                    <p class="text-xs text-gray-500 mb-2">任務 2：說一句鼓勵自己的話</p>
+                    <button id="task2-btn" onclick="triggerTask(2)" class="w-full py-2 bg-[#B784A7] text-white text-[10px] rounded-xl shadow-sm transition">
+                        點擊打卡領獎
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-2">
+                <button onclick="checkAndEnter('solo')" class="w-full py-4 bg-gray-100 rounded-2xl text-gray-600 text-sm">個人房間</button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="checkAndEnter('friends')" class="py-4 bg-gray-100 rounded-2xl text-gray-600 text-sm">好友房</button>
+                    <button onclick="checkAndEnter('match')" class="py-4 bg-gray-100 rounded-2xl text-gray-600 text-sm">匹配房</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="room-page" class="hidden min-h-screen flex flex-col relative overflow-hidden transition-all duration-1000">
+        <div id="bg-patchwork" class="patchwork"></div>
+        <div id="weather-layer" class="absolute inset-0 pointer-events-none z-10"></div>
+
+        <nav class="p-5 flex justify-between items-center text-white z-20 bg-black/10 backdrop-blur-md">
+            <button onclick="exitRoom()" class="text-xs opacity-80">✕ 返回</button>
+            <div class="text-center">
+                <h2 id="room-display-name" class="text-sm font-light tracking-widest">房間</h2>
+                <p id="user-display-name" class="text-[10px] opacity-70"></p>
+            </div>
+            <button id="share-btn" onclick="copyLink()" class="bg-white/20 px-3 py-1 rounded-full text-[10px]">分享連結</button>
+        </nav>
+
+        <div id="ai-bubble" class="mx-6 mt-4 p-4 bg-white/10 backdrop-blur-md rounded-2xl text-white text-xs font-light z-20">
+            環境感應中...
+        </div>
+
+        <div id="chat-content" class="flex-1 overflow-y-auto p-6 space-y-4 z-20"></div>
+
+        <div id="decor-1" class="decor-item absolute bottom-28 left-8 text-4xl">🪴</div>
+        <div id="decor-2" class="decor-item absolute bottom-28 right-12 text-3xl">🕯️</div>
+
+        <div class="p-6 z-20">
+            <div class="bg-white rounded-[2rem] p-2 flex items-center shadow-2xl">
+                <label class="px-3 cursor-pointer">🖼️<input type="file" class="hidden" onchange="uploadImg(this)"></label>
+                <input id="msg-input" type="text" placeholder="說點什麼..." class="flex-1 bg-transparent border-none text-sm focus:ring-0">
+                <button onclick="pushMsg()" class="bg-gray-800 text-white px-5 py-2 rounded-full text-xs">送出</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userData = { nickname: "", mood: "calm", task1: false, task2: false };
+        let roomData = { solo: [], friends: [], match: [] };
+        let currentMode = "";
+
+        // 心情簽到
+        function setMood(m) { userData.mood = m; alert("心情已記錄，進入房間將有環境感應效果 ✨"); }
+
+        // 領取獎勵邏輯 (強制打字給系統)
+        function triggerTask(num) {
+            if(num === 1) {
+                if(userData.task1) return;
+                let answer = prompt("任務 1：寫下今天覺得感謝的一件事...");
+                if(answer && answer.trim().length > 0) {
+                    userData.task1 = true;
+                    document.getElementById('task1-btn').innerText = "已領取：植物 🌱";
+                    document.getElementById('task1-btn').classList.replace('bg-[#91A3B0]', 'bg-gray-400');
+                    alert("系統已收到你的感謝。裝飾已解鎖！");
+                }
+            } else if(num === 2) {
+                if(userData.task2) return;
+                let answer = prompt("任務 2：說一句鼓勵自己的話...");
+                if(answer && answer.trim().length > 0) {
+                    userData.task2 = true;
+                    document.getElementById('task2-btn').innerText = "已領取：香氛 🕯️";
+                    document.getElementById('task2-btn').classList.replace('bg-[#B784A7]', 'bg-gray-400');
+                    alert("系統已收到你的鼓勵。裝飾已解鎖！");
+                }
+            }
+        }
+
+        // 進入房間
+        function checkAndEnter(mode) {
+            const nick = document.getElementById('user-nickname').value;
+            if(!nick) { alert("請先設定匿名暱稱"); return; }
+            userData.nickname = nick; currentMode = mode;
+            document.getElementById('home-page').classList.add('hidden');
+            document.getElementById('room-page').classList.remove('hidden');
+            updateVisuals(mode);
+            renderMessages();
+        }
+
+        // 視覺渲染
+        function updateVisuals(mode) {
+            const bg = document.getElementById('bg-patchwork');
+            const weather = document.getElementById('weather-layer');
+            const ai = document.getElementById('ai-bubble');
+            
+            // 拼接背景色塊
+            let colors = mode === 'solo' ? ['#91A3B0', '#778899', '#B4C1C9'] : 
+                         (mode === 'friends' ? ['#B784A7', '#D4A5A5', '#E0C3FC'] : ['#A3B18A', '#588157', '#DAD7CD']);
+            bg.innerHTML = `
+                <div class="shape-flat w-[120%] h-[60%] top-[-10%] left-[-10%] rotate-3" style="background-color: ${colors[0]}"></div>
+                <div class="shape-flat w-[100%] h-[50%] bottom-0 right-0 -rotate-2" style="background-color: ${colors[1]}"></div>
+            `;
+
+            // 天氣反饋
+            weather.innerHTML = "";
+            if(userData.mood === 'tired') {
+                for(let i=0; i<35; i++) {
+                    let d = document.createElement('div'); d.className='rain';
+                    d.style.left = Math.random()*100+'vw'; d.style.animationDelay = Math.random()*1+'s';
+                    weather.appendChild(d);
+                }
+                ai.innerText = "「偵測到疲憊的氣息，房間為你降下了療癒的小雨。」";
+            } else if(userData.mood === 'good') {
+                weather.innerHTML = '<div class="sun-ray"></div>';
+                ai.innerText = "「這裡陽光燦爛，氣氛很棒，適合分享快樂的事！」";
+            } else {
+                for(let i=0; i<3; i++) {
+                    let c = document.createElement('div'); c.className='cloud-flat';
+                    c.style.width='150px'; c.style.height='50px'; c.style.top=(15+i*10)+'%';
+                    c.style.animationDelay=(i*4)+'s'; weather.appendChild(c);
+                }
+                ai.innerText = "「窗外雲朵飄過，平靜的空氣最適合沉澱。對吧？」";
+            }
+
+            // 房間屬性
+            document.getElementById('room-display-name').innerText = mode==='solo'?"獨處房間":mode==='friends'?"好友聚會":"陌生匹配";
+            document.getElementById('user-display-name').innerText = "@" + userData.nickname;
+            document.getElementById('share-btn').style.display = (mode === 'solo') ? 'none' : 'block';
+            
+            // 裝飾物顯示
+            if(userData.task1) document.getElementById('decor-1').classList.add('decor-show');
+            if(userData.task2) document.getElementById('decor-2').classList.add('decor-show');
+        }
+
+        // 訊息功能
+        function pushMsg() {
+            const input = document.getElementById('msg-input');
+            if(!input.value.trim()) return;
+            roomData[currentMode].push({ user: userData.nickname, content: input.value });
+            input.value = ""; renderMessages();
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('chat-content');
+            container.innerHTML = "";
+            roomData[currentMode].forEach(msg => {
+                const isMe = msg.user === userData.nickname;
+                const div = document.createElement('div');
+                div.className = `flex ${isMe ? 'justify-end' : 'justify-start'}`;
+                div.innerHTML = `
+                    <div class="max-w-[85%]">
+                        <p class="text-[9px] text-white/70 mb-1 ${isMe?'text-right':''}">${msg.user}</p>
+                        <div class="msg-bubble rounded-2xl px-4 py-2 text-sm text-gray-800">${msg.content}</div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function uploadImg(el) {
+            if (!el.files[0]) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                roomData[currentMode].push({ user: userData.nickname, content: `<img src="${e.target.result}" class="rounded-xl max-w-full">` });
+                renderMessages();
+            };
+            reader.readAsDataURL(el.files[0]);
+        }
+
+        function exitRoom() { document.getElementById('home-page').classList.remove('hidden'); document.getElementById('room-page').classList.add('hidden'); }
+        function copyLink() { alert("連結已複製到剪貼簿！"); }
+    </script>
+</body>
+</html>
